@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureVault | No-Symbol Encryption</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top right, #0f172a, #020617); height: 100vh; overflow: hidden; display: flex; align-items: center; justify-content: center; margin: 0; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .modal-bg { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(6px); }
+        
+        /* Custom Scrollbar for Textareas */
+        textarea::-webkit-scrollbar { width: 8px; }
+        textarea::-webkit-scrollbar-track { background: transparent; }
+        textarea::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+        
+        /* Shake Animation for Wrong Password */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-8px); }
+        }
+        .shake-animation { animation: shake 0.4s ease-in-out; }
+        
+        /* Toast Notification Slide In */
+        @keyframes slideIn {
+            from { transform: translateY(-100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter { animation: slideIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="p-4 text-white">
+
+    <div id="toast" class="fixed top-5 left-1/2 transform -translate-x-1/2 hidden z-[100] flex items-center gap-3 px-6 py-3 rounded-full shadow-2xl font-medium text-sm transition-all">
+        <i id="toastIcon" data-lucide="info" class="w-4 h-4"></i>
+        <span id="toastMsg">Notification</span>
+    </div>
+
+    <div class="glass w-full max-w-2xl rounded-[2rem] p-8 shadow-2xl shadow-indigo-900/20">
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-4">
+                <div class="bg-gradient-to-br from-indigo-500 to-purple-600 p-3 rounded-2xl shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="shield-half" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-gray-100">SecureVault</h1>
+                    <p class="text-xs text-indigo-300 font-medium">Symmetric Length-Preserving Cipher</p>
+                </div>
+            </div>
+            <span class="px-4 py-1.5 bg-white/5 rounded-full text-[10px] uppercase tracking-widest text-gray-400 border border-white/10 flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div> Secure
+            </span>
+        </div>
+
+        <div class="space-y-6">
+            <div class="relative">
+                <div class="flex justify-between items-end mb-2">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400">Input Data</label>
+                    <span class="text-xs text-gray-500 font-mono">Length: <span id="inputLen">0</span></span>
+                </div>
+                <textarea id="inputText" oninput="updateInputLength()" class="w-full bg-black/40 border border-white/10 rounded-2xl p-5 text-gray-200 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-all resize-none h-32 text-base placeholder-gray-600" placeholder="Paste your message here..."></textarea>
+            </div>
+
+            <div class="flex gap-4">
+                <button onclick="processEncrypt()" class="flex-1 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 py-4 rounded-2xl font-bold transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 border border-indigo-400/20">
+                    <i data-lucide="lock" class="w-5 h-5"></i> Encrypt Instantly
+                </button>
+                <button onclick="showModal()" class="flex-1 bg-white/5 hover:bg-white/10 py-4 rounded-2xl font-bold transition-all transform hover:scale-[1.02] active:scale-[0.98] border border-white/10 flex items-center justify-center gap-2 text-gray-300 hover:text-white">
+                    <i data-lucide="unlock-keyhole" class="w-5 h-5"></i> Decrypt Data
+                </button>
+            </div>
+
+            <div class="relative mt-2">
+                <div class="flex justify-between items-end mb-2">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-indigo-400">Processed Output</label>
+                    <span class="text-xs text-indigo-400/60 font-mono">Length: <span id="outputLen">0</span></span>
+                </div>
+                <div class="relative group">
+                    <textarea id="outputText" readonly class="w-full bg-indigo-950/30 border border-indigo-500/30 rounded-2xl p-5 text-indigo-100 focus:outline-none resize-none h-32 text-base font-mono" placeholder="Result will appear here..."></textarea>
+                    
+                    <button onclick="copyOutput()" class="absolute bottom-4 right-4 bg-indigo-600/20 hover:bg-indigo-600/60 text-indigo-300 hover:text-white p-2.5 rounded-xl transition-all border border-indigo-500/20 hover:border-indigo-500/50 backdrop-blur-md" title="Copy to clipboard">
+                        <i data-lucide="copy" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="passwordModal" class="hidden fixed inset-0 modal-bg flex items-center justify-center z-50 opacity-0 transition-opacity duration-300">
+        <div id="modalBox" class="glass p-8 rounded-[2rem] w-[340px] text-center shadow-2xl border border-white/10 transform scale-95 transition-transform duration-300">
+            <div class="bg-indigo-500/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6 border border-indigo-500/20">
+                <i data-lucide="fingerprint" class="w-8 h-8 text-indigo-400"></i>
+            </div>
+            <h3 class="text-white font-bold text-xl mb-2">Master Key Required</h3>
+            <p class="text-gray-400 text-sm mb-6 leading-relaxed">Enter the authorization key to decrypt this payload.</p>
+            
+            <input type="password" id="keyInput" class="w-full bg-black/50 border border-white/10 rounded-xl p-4 text-white text-center mb-6 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none font-mono text-lg tracking-widest placeholder-gray-600 transition-all" placeholder="••••••••">
+            
+            <div class="flex gap-3">
+                <button onclick="hideModal()" class="flex-1 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl py-3 text-sm font-semibold transition-all">Cancel</button>
+                <button onclick="verifyAndDecrypt()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl py-3 font-bold transition-all shadow-lg shadow-indigo-600/20">Verify</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // The logic setup
+    const REQUIRED_KEY = "13310708";
+    const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    // 1. Core Cipher Logic
+    function getMapping(key, decrypt = false) {
+        let charsArray = CHARS.split("");
+        let shuffled = [...charsArray];
+        let seed = 0;
+        for (let i = 0; i < key.length; i++) seed += key.charCodeAt(i);
+
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = (seed * (i + 1)) % (i + 1);
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            seed = (seed + i) % 1000000;
+        }
+
+        const map = {};
+        charsArray.forEach((char, index) => {
+            map[decrypt ? shuffled[index] : char] = decrypt ? char : shuffled[index];
+        });
+        return map;
+    }
+
+    // 2. The Transformation Engine
+    function runTransformation(isDecrypt, keyToUse) {
+        const input = document.getElementById("inputText").value;
+        if(!input) {
+            showToast("Please enter text first", "error");
+            return false;
+        }
+        
+        const mapping = getMapping(keyToUse, isDecrypt);
+        let result = "";
+        for (let char of input) {
+            result += mapping[char] || char; // Swaps if in dictionary, ignores symbols/spaces
+        }
+        
+        const outputBox = document.getElementById("outputText");
+        outputBox.value = result;
+        document.getElementById("outputLen").innerText = result.length;
+        return true;
+    }
+
+    // 3. UI Interactions
+    function updateInputLength() {
+        document.getElementById("inputLen").innerText = document.getElementById("inputText").value.length;
+    }
+
+    function processEncrypt() {
+        if(runTransformation(false, REQUIRED_KEY)) {
+            showToast("Encrypted Successfully", "success");
+        }
+    }
+
+    // 4. Modal Management
+    const modal = document.getElementById("passwordModal");
+    const modalBox = document.getElementById("modalBox");
+    const keyInput = document.getElementById("keyInput");
+
+    function showModal() {
+        if(!document.getElementById("inputText").value) {
+            showToast("Nothing to decrypt!", "error");
+            return;
+        }
+        modal.classList.remove("hidden");
+        // Slight delay to allow CSS transition
+        setTimeout(() => {
+            modal.classList.remove("opacity-0");
+            modalBox.classList.remove("scale-95");
+            keyInput.focus();
+        }, 10);
+    }
+
+    function hideModal() {
+        modal.classList.add("opacity-0");
+        modalBox.classList.add("scale-95");
+        setTimeout(() => {
+            modal.classList.add("hidden");
+            keyInput.value = "";
+            keyInput.classList.remove("shake-animation", "border-red-500");
+        }, 300);
+    }
+
+    // 5. Verification
+    function verifyAndDecrypt() {
+        const entered = keyInput.value;
+        
+        if (entered === REQUIRED_KEY) {
+            runTransformation(true, REQUIRED_KEY);
+            hideModal();
+            showToast("Decrypted Successfully", "success");
+        } else {
+            // Trigger Shake and Error state
+            keyInput.classList.remove("shake-animation");
+            void keyInput.offsetWidth; // Trigger reflow
+            keyInput.classList.add("shake-animation", "border-red-500");
+            showToast("Invalid Master Key", "error");
+            keyInput.value = "";
+        }
+    }
+
+    // 6. Listen for "Enter" key in the modal
+    keyInput.addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            verifyAndDecrypt();
+        }
+    });
+
+    // 7. Utilities
+    function copyOutput() {
+        const output = document.getElementById("outputText");
+        if(!output.value) return;
+        
+        output.select();
+        document.execCommand("copy");
+        showToast("Copied to clipboard", "success");
+    }
+
+    // Custom Toast Notification System
+    function showToast(message, type) {
+        const toast = document.getElementById("toast");
+        const icon = document.getElementById("toastIcon");
+        document.getElementById("toastMsg").innerText = message;
+        
+        toast.classList.remove("hidden", "bg-emerald-500", "bg-red-500", "text-white");
+        
+        if (type === "success") {
+            toast.classList.add("bg-emerald-500", "text-white", "toast-enter");
+            icon.setAttribute("data-lucide", "check-circle");
+        } else {
+            toast.classList.add("bg-red-500", "text-white", "toast-enter");
+            icon.setAttribute("data-lucide", "alert-circle");
+        }
+        
+        lucide.createIcons();
+        
+        // Remove toast after 3 seconds
+        setTimeout(() => {
+            toast.classList.remove("toast-enter");
+            toast.style.opacity = '0';
+            setTimeout(() => {
+                toast.classList.add("hidden");
+                toast.style.opacity = '1';
+            }, 300);
+        }, 3000);
+    }
+</script>
+</body>
+</html>
